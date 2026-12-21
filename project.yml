@@ -21,7 +21,7 @@ settings:
   base:
     # Retain the original bundle ID so existing installations update in place.
     BETTERMUSIC_BUNDLE_ID: com.vibevault.personal.app
-    DEVELOPMENT_TEAM: ""            # or pick your team in Xcode > Signing & Capabilities
+    DEVELOPMENT_TEAM: MSGV9JLA8A            # or pick your team in Xcode > Signing & Capabilities
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0"
