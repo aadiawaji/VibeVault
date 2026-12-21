@@ -262,9 +262,9 @@ enum TikTokResolver {
         var components = URLComponents(string: "https://www.tiktok.com/oembed")
         components?.queryItems = [URLQueryItem(name: "url", value: url.absoluteString)]
         guard let endpoint = components?.url,
-              let (data, response) = try? await session.data(from: endpoint),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+              let fetched = try? await session.data(from: endpoint),
+              (fetched.1 as? HTTPURLResponse)?.statusCode == 200,
+              let json = try? JSONSerialization.jsonObject(with: fetched.0) as? [String: Any] else { return nil }
         let author = (json["author_unique_id"] as? String).map { "@\($0)" } ?? (json["author_name"] as? String)
         return OEmbed(title: json["title"] as? String,
                       authorName: author,
@@ -272,9 +272,9 @@ enum TikTokResolver {
     }
 
     private static func downloadImage(_ url: URL, session: URLSession) async -> UIImage? {
-        guard let (data, response) = try? await session.data(from: url),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return UIImage(data: data)
+        guard let fetched = try? await session.data(from: url),
+              (fetched.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return UIImage(data: fetched.0)
     }
 
     /// Downloads media into the work folder. Returns nil if TikTok refuses or returns something that isn't media.
@@ -282,9 +282,10 @@ enum TikTokResolver {
         var request = URLRequest(url: url)
         request.setValue("https://www.tiktok.com/", forHTTPHeaderField: "Referer")
         request.setValue("*/*", forHTTPHeaderField: "Accept")
-        guard let (tempURL, response) = try? await session.download(for: request),
-              let http = response as? HTTPURLResponse,
+        guard let downloaded = try? await session.download(for: request),
+              let http = downloaded.1 as? HTTPURLResponse,
               (200..<300).contains(http.statusCode) else { return nil }
+        let tempURL = downloaded.0
 
         let mime = (http.mimeType ?? "").lowercased()
         guard mime.hasPrefix("audio/") || mime.hasPrefix("video/") || mime == "application/octet-stream" || mime.isEmpty else {

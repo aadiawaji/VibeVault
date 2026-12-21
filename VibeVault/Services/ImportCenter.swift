@@ -349,14 +349,14 @@ final class ImportCenter {
 
     // MARK: Naming
 
-    static func defaultTitle(date: Date = Date()) -> String {
+    nonisolated static func defaultTitle(date: Date = Date()) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "MMM d, h:mm a"
         return "Saved sound · \(formatter.string(from: date))"
     }
 
     /// "my_gym_edit-final" becomes "my gym edit final".
-    static func cleanTitle(fromFileName name: String) -> String {
+    nonisolated static func cleanTitle(fromFileName name: String) -> String {
         var title = name.replacingOccurrences(of: "_", with: " ")
         // Strip common auto-generated suffixes like "(1)" or long hex IDs.
         title = title.replacingOccurrences(of: #"\s*\(\d+\)$"#, with: "", options: .regularExpression)

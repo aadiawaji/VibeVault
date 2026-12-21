@@ -420,6 +420,17 @@ struct MarqueeText: View {
     let text: String
     let font: Font
 
+    private static let fadeStops: [Gradient.Stop] = [
+        Gradient.Stop(color: .clear, location: 0),
+        Gradient.Stop(color: .black, location: 0.03),
+        Gradient.Stop(color: .black, location: 0.92),
+        Gradient.Stop(color: .clear, location: 1)
+    ]
+    private static let solidStops: [Gradient.Stop] = [
+        Gradient.Stop(color: .black, location: 0),
+        Gradient.Stop(color: .black, location: 1)
+    ]
+
     @State private var textWidth: CGFloat = 0
     @State private var containerWidth: CGFloat = 0
     @State private var animate = false
@@ -451,10 +462,7 @@ struct MarqueeText: View {
             .frame(width: geo.size.width, alignment: .leading)
             .clipped()
             .mask(
-                LinearGradient(stops: overflow > 0
-                               ? [.init(color: .clear, location: 0), .init(color: .black, location: 0.03),
-                                  .init(color: .black, location: 0.92), .init(color: .clear, location: 1)]
-                               : [.init(color: .black, location: 0), .init(color: .black, location: 1)],
+                LinearGradient(stops: overflow > 0 ? Self.fadeStops : Self.solidStops,
                                startPoint: .leading, endPoint: .trailing)
             )
             .onAppear { containerWidth = geo.size.width }
