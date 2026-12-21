@@ -304,6 +304,15 @@ final class PlayerController {
         saveState()
     }
 
+    /// Jumps to an item in Up Next (offset is relative to `upNext`).
+    func playFromUpNext(offset: Int) {
+        guard let index = currentIndex else { return }
+        let target = index + 1 + offset
+        guard queue.indices.contains(target) else { return }
+        currentIndex = target
+        loadCurrent(autoplay: true)
+    }
+
     func clearUpNext() {
         guard let index = currentIndex else { return }
         let kept = queue[...index]
