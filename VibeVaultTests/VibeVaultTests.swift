@@ -1,3 +1,4 @@
+import SwiftData
 import XCTest
 @testable import VibeVault
 
@@ -116,6 +117,32 @@ final class LibraryLogicTests: XCTestCase {
         XCTAssertEqual(sorted.map(\.title), ["Edit 2", "Edit 10"])
     }
 
+    @MainActor
+    func testPlaylistPinsPersistAndSortBeforeRecentEdits() throws {
+        let store = try ModelContainer(for: Playlist.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = store.mainContext
+        let first = Playlist(name: "First")
+        let second = Playlist(name: "Second")
+        let recent = Playlist(name: "Recent")
+        first.pinnedAt = Date(timeIntervalSince1970: 1)
+        second.pinnedAt = Date(timeIntervalSince1970: 2)
+        first.updatedAt = Date(timeIntervalSince1970: 3)
+        second.updatedAt = Date(timeIntervalSince1970: 4)
+        for item in [recent, second, first] { context.insert(item) }
+        try context.save()
+
+        let request = FetchDescriptor<Playlist>(sortBy: Playlist.libraryOrder)
+        let reader = ModelContext(store)
+        let sorted = try reader.fetch(request)
+        XCTAssertEqual(sorted.map(\.name), ["Second", "First", "Recent"])
+        XCTAssertFalse(recent.isPinned)
+
+        second.pinnedAt = nil
+        try context.save()
+        let after = try ModelContext(store).fetch(request).map(\.name)
+        XCTAssertEqual(after, ["First", "Recent", "Second"])
+    }
+
     func testPlaylistKeepsOrderAndSkipsDeletedTracks() {
         let a = Track(title: "A", audioFileName: "a", duration: 1, source: .audioFile)
         let b = Track(title: "B", audioFileName: "b", duration: 1, source: .audioFile)
@@ -141,11 +168,12 @@ final class LibraryLogicTests: XCTestCase {
         XCTAssertEqual(TimeInterval.nan.mmss, "0:00")
     }
 
-    func testGeneratedArtworkIsStable() {
+    func testGeneratedArtworkIsStable() throws {
         let id = UUID()
-        let first = GeneratedArtwork.palette(for: id)
-        let second = GeneratedArtwork.palette(for: id)
-        XCTAssertEqual(first.bars, second.bars)
-        XCTAssertEqual(first.top, second.top)
+        let expected = try XCTUnwrap(GeneratedArtwork.drawCover(seed: id, size: 180).pngData())
+        let second = GeneratedArtwork.drawCover(seed: id, size: 180)
+        XCTAssertEqual(expected, second.pngData())
+        XCTAssertEqual(second.cgImage?.width, 180)
+        XCTAssertEqual(second.cgImage?.height, 180)
     }
 }

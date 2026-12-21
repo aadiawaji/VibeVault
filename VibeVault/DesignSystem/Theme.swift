@@ -3,36 +3,38 @@ import SwiftUI
 /// VibeVault's visual language: black and charcoal surfaces with violet accents.
 enum Theme {
     // MARK: Surfaces
-    static let background = Color(hex: 0x07070A)
-    static let surface = Color(hex: 0x111116)
-    static let surfaceElevated = Color(hex: 0x1A1A22)
+    static let background = Color(hex: 0x090910)
+    static let surface = Color(hex: 0x16161F)
+    static let surfaceElevated = Color(hex: 0x20202D)
     static let surfaceHighlight = Color(hex: 0x24242E)
-    static let stroke = Color.white.opacity(0.07)
+    static let stroke = Color.white.opacity(0.10)
 
     // MARK: Accent
-    static let accent = Color(hex: 0x8B5CF6)
-    static let accentSoft = Color(hex: 0xA78BFA)
+    static let accent = Color(hex: 0x9975FF)
+    static let accentSoft = Color(hex: 0xB59BFF)
     static let accentPale = Color(hex: 0xDDD6FE)
-    static let accentDeep = Color(hex: 0x5B21B6)
+    static let accentDeep = Color(hex: 0x582DB0)
+
+    static let mint = Color(hex: 0x76E8D1)
 
     // MARK: Text
     static let textPrimary = Color.white
-    static let textSecondary = Color.white.opacity(0.62)
-    static let textTertiary = Color.white.opacity(0.38)
+    static let textSecondary = Color.white.opacity(0.68)
+    static let textTertiary = Color.white.opacity(0.52)
 
     // MARK: Status
     static let danger = Color(hex: 0xF43F5E)
     static let success = Color(hex: 0x34D399)
 
     static let accentGradient = LinearGradient(
-        colors: [Color(hex: 0xC4B5FD), Color(hex: 0x8B5CF6), Color(hex: 0x6D28D9)],
+        colors: [Color(hex: 0xC4B5FD), Color(hex: 0x9975FF), Color(hex: 0x6D28D9)],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
 
     static let backgroundGlow = RadialGradient(
-        colors: [accentDeep.opacity(0.35), .clear],
-        center: .topLeading,
+        colors: [accentDeep.opacity(0.21), .clear],
+        center: .top,
         startRadius: 0,
         endRadius: 520
     )
@@ -99,17 +101,16 @@ struct PressableButtonStyle: ButtonStyle {
     }
 }
 
-/// The large violet capsule used for main actions.
+/// High-contrast action buttons shared by lists and sheets.
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(.headline, design: .rounded))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 22)
+            .foregroundStyle(Theme.background)
+            .padding(.horizontal, 16)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
-            .background(Capsule().fill(Theme.accentGradient))
-            .shadow(color: Theme.accent.opacity(0.45), radius: 16, y: 6)
+            .background(Capsule().fill(Theme.accentSoft))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
     }
@@ -119,10 +120,10 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct SecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+            .font(.system(.headline, design: .rounded))
             .foregroundStyle(Theme.textPrimary)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
             .background(Capsule().fill(Theme.surfaceElevated))
             .overlay(Capsule().strokeBorder(Theme.stroke))

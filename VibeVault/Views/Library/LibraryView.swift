@@ -55,7 +55,7 @@ struct LibraryView: View {
 
     @Environment(AppRouter.self) private var router
     @Query(sort: \Track.dateAdded, order: .reverse) private var tracks: [Track]
-    @Query(sort: \Playlist.updatedAt, order: .reverse) private var playlists: [Playlist]
+    @Query(sort: Playlist.libraryOrder) private var playlists: [Playlist]
 
     @State private var segment: Segment = .sounds
     @AppStorage("vv.librarySort") private var sortRaw = LibrarySort.recentlyAdded.rawValue
@@ -88,7 +88,7 @@ struct LibraryView: View {
             .navigationTitle("Library")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    if segment == .sounds {
+                    if segment == .sounds && !tracks.isEmpty {
                         Menu {
                             Picker("Sort by", selection: $sortRaw) {
                                 ForEach(LibrarySort.allCases) { option in
@@ -98,12 +98,15 @@ struct LibraryView: View {
                         } label: {
                             Image(systemName: "arrow.up.arrow.down")
                         }
+                        .accessibilityLabel("Sort sounds")
+                        .accessibilityValue(sort.rawValue)
                     }
                     Button {
                         if segment == .playlists { showNewPlaylist = true } else { router.showAdd = true }
                     } label: {
                         Image(systemName: "plus")
                     }
+                    .accessibilityLabel(segment == .playlists ? "New playlist" : "Add sounds")
                 }
             }
             .navigationDestination(for: Playlist.self) { PlaylistDetailView(playlist: $0) }
@@ -139,7 +142,7 @@ struct LibraryView: View {
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 10, trailing: 16))
                 TrackListRows(tracks: sorted)
             } footer: {
-                Text("\(tracks.count) sounds · sorted by \(sort.rawValue.lowercased())")
+                Text("\(tracks.count) sound\(tracks.count == 1 ? "" : "s") · sorted by \(sort.rawValue.lowercased())")
                     .font(.caption)
                     .foregroundStyle(Theme.textTertiary)
                     .frame(maxWidth: .infinity)
@@ -201,6 +204,11 @@ struct LibraryView: View {
             }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+            .swipeActions(edge: .leading) {
+                PlaylistPinButton(playlist: playlist)
+                    .tint(Theme.accentDeep)
+            }
+            .contextMenu { PlaylistPinButton(playlist: playlist) }
         }
     }
 
@@ -239,9 +247,16 @@ struct PlaylistRow: View {
                     .font(.system(.body, design: .rounded).weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
-                Text("Playlist · \(tracks.count) sound\(tracks.count == 1 ? "" : "s")")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.textSecondary)
+                HStack(spacing: 5) {
+                    if playlist.isPinned {
+                        Image(systemName: "pin.fill")
+                            .foregroundStyle(Theme.accentSoft)
+                            .accessibilityHidden(true)
+                    }
+                    Text("\(playlist.isPinned ? "Pinned" : "Playlist") · \(tracks.count) sound\(tracks.count == 1 ? "" : "s")")
+                }
+                .font(.footnote)
+                .foregroundStyle(Theme.textSecondary)
             }
         }
         .contentShape(Rectangle())

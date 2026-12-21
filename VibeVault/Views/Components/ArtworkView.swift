@@ -9,7 +9,7 @@ struct ArtworkView: View {
     var maxPixel: CGFloat = 400
 
     @State private var loaded: UIImage?
-    @State private var loadedName: String?
+    @State private var loadedKey: String?
 
     init(fileName: String?, seed: UUID, cornerRadius: CGFloat = Theme.cornerSmall, maxPixel: CGFloat = 400) {
         self.fileName = fileName
@@ -22,39 +22,32 @@ struct ArtworkView: View {
         self.init(fileName: track.artworkFileName, seed: track.id, cornerRadius: cornerRadius, maxPixel: maxPixel)
     }
 
-    private var image: UIImage? {
-        if let loaded, loadedName == fileName { return loaded }
-        return nil
-    }
+    private var key: String { "\(seed)-\(fileName ?? "")-\(maxPixel)" }
 
     var body: some View {
-        ZStack {
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .transition(.opacity)
-            } else {
-                GeneratedArtworkView(seed: seed)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        Theme.surfaceElevated
+            .overlay {
+                if let loaded, loadedKey == key {
+                    Image(uiImage: loaded)
+                        .resizable()
+                        .scaledToFill()
+                        .transition(.opacity)
+                }
             }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .task(id: fileName) {
-            guard let name = fileName else {
-                loaded = nil
-                loadedName = nil
-                return
-            }
-            let pixel = maxPixel
-            let result = await Task.detached(priority: .userInitiated) {
-                ArtworkCache.shared.image(named: name, maxPixel: pixel)
-            }.value
-            withAnimation(.easeOut(duration: 0.2)) {
+            .clipShape(shape)
+            .contentShape(shape)
+            .task(id: key) {
+                let result = await Task.detached(priority: .userInitiated) { [fileName, seed, maxPixel] in
+                    if let fileName, let cover = ArtworkCache.shared.image(named: fileName, maxPixel: maxPixel) {
+                        return cover
+                    }
+                    return GeneratedArtwork.renderImage(seed: seed, size: maxPixel)
+                }.value
+                guard !Task.isCancelled else { return }
                 loaded = result
-                loadedName = name
+                loadedKey = key
             }
-        }
     }
 }
 

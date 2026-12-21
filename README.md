@@ -73,6 +73,8 @@ The `.xcodeproj` is generated, so it isn't committed to Git. Run `xcodegen` agai
 
 **Sharing from TikTok:** **Share → More (…) → VibeVault** the first time; after that VibeVault appears in the row. VibeVault opens and tries the link. If TikTok doesn't allow it, tap **Import Saved Video Instead**.
 
+**Pin a playlist** by opening it and tapping the pin beside the **…** menu. You can also swipe right on a playlist in **Library → Playlists**. Pins appear below the playback controls on Home and come first in the playlist picker, newest pin first. Long-press a pinned playlist on Home to unpin it.
+
 **The TikTok outro:** saved TikToks can end with a few seconds of logo jingle. Open the sound's **… → Edit Details & Trim → Cut last 3s**. The original file is never changed, so you can always reset it.
 
 **No "Save video" button?** The creator turned off downloads. Screen-record the TikTok with sound on (Control Center → Screen Recording), then import the recording from Photos.

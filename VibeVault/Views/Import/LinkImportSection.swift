@@ -46,21 +46,21 @@ struct LinkImportSection: View {
             HStack(spacing: 10) {
                 Image(systemName: "link")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Theme.accentSoft)
+                    .foregroundStyle(Theme.mint)
                     .frame(width: 32, height: 32)
-                    .background(Circle().fill(Theme.accent.opacity(0.15)))
+                    .background(Circle().fill(Theme.mint.opacity(0.13)))
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Paste a TikTok link")
                         .font(.system(.subheadline, design: .rounded).weight(.semibold))
                         .foregroundStyle(Theme.textPrimary)
-                    Text("Optional extra. It won't work for every video.")
+                    Text("Some videos require a saved copy.")
                         .font(.caption)
                         .foregroundStyle(Theme.textTertiary)
                 }
             }
 
             HStack(spacing: 8) {
-                TextField("https://www.tiktok.com/…", text: $link)
+                TextField("TikTok URL", text: $link)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
@@ -94,9 +94,9 @@ struct LinkImportSection: View {
             switch phase {
             case .idle:
                 Button(action: start) {
-                    Text("Get Audio")
+                    Label("Get Audio", systemImage: "arrow.down")
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(PrimaryButtonStyle())
                 .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty)
                 .opacity(link.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
 

@@ -13,6 +13,15 @@ final class Playlist {
     var updatedAt: Date = Date()
     var trackIDs: [UUID] = []
     var coverFileName: String?
+    var pinnedAt: Date?
+
+    var isPinned: Bool { pinnedAt != nil }
+
+    // Editing a playlist leaves its position among pinned playlists unchanged.
+    static let libraryOrder = [
+        SortDescriptor(\Playlist.pinnedAt, order: .reverse),
+        SortDescriptor(\Playlist.updatedAt, order: .reverse)
+    ]
 
     init(name: String, details: String = "") {
         self.id = UUID()

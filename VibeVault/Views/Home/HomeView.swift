@@ -11,18 +11,19 @@ enum LibraryRoute: Hashable {
 
 struct HomeView: View {
     @Environment(PlayerController.self) private var player
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppRouter.self) private var router
     @Environment(ImportCenter.self) private var importCenter
 
     @Query(sort: \Track.dateAdded, order: .reverse) private var tracks: [Track]
-    @Query(sort: \Playlist.updatedAt, order: .reverse) private var playlists: [Playlist]
+    @Query(sort: Playlist.libraryOrder) private var playlists: [Playlist]
 
     @State private var showNewPlaylist = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 30) {
+                VStack(alignment: .leading, spacing: 24) {
                     header
 
                     if importCenter.hasActiveJobs {
@@ -31,19 +32,25 @@ struct HomeView: View {
 
                     PasteLinkBanner()
 
+                    let pins = playlists.prefix(while: { $0.isPinned })
+                    if !tracks.isEmpty { vaultCard }
+                    if !pins.isEmpty { pinnedPlaylists(pins) }
+
                     if tracks.isEmpty {
-                        WelcomeCard { router.showAdd = true }
+                        welcome
                     } else {
-                        quickGrid
-                        vaultCard
-                        recentlyAddedSection
-                        if !favorites.isEmpty { likedSection }
-                        playlistsSection
-                        if mostPlayed.count >= 3 { mostPlayedSection }
+                        shelf("Recently Added", route: .recentlyAdded, items: tracks)
+                        let history = recentlyPlayed
+                        if tracks.count > 1 && !history.isEmpty { recentGrid(history) }
+                        let liked = favorites
+                        if !liked.isEmpty { shelf("Liked Sounds", route: .liked, items: liked) }
+                        playlistsSection(playlists.dropFirst(pins.count))
+                        let top = mostPlayed
+                        if top.count >= 3 { mostPlayedSection(top) }
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 4)
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
                 .padding(.bottom, 24)
             }
             .background(VaultBackground())
@@ -79,137 +86,209 @@ struct HomeView: View {
     // MARK: Sections
 
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Self.greeting())
-                    .font(.vvDisplay(30))
-                    .foregroundStyle(Theme.textPrimary)
-                Text(tracks.isEmpty ? "Your vault is ready" : "\(tracks.count) sound\(tracks.count == 1 ? "" : "s") in your vault")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.textSecondary)
+        HStack(spacing: 10) {
+            Image(systemName: "waveform")
+                .font(.system(size: 25, weight: .bold))
+                .foregroundStyle(Theme.accentSoft)
+                .accessibilityHidden(true)
+            Text("VibeVault")
+                .font(.vvDisplay(25, weight: .heavy))
+                .tracking(-0.9)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Button { router.showSettings = true } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 19, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .background(.white.opacity(0.07), in: Circle())
             }
-            Spacer()
-            HStack(spacing: 10) {
-                CircleIconButton(symbol: "gearshape.fill") { router.showSettings = true }
-                CircleIconButton(symbol: "plus", prominent: true) { router.showAdd = true }
+            .accessibilityLabel("Settings")
+            if !tracks.isEmpty {
+                Button { router.showAdd = true } label: {
+                    Label("Add", systemImage: "plus")
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(Theme.background)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(Theme.accentSoft, in: Capsule())
+                }
+                .accessibilityLabel("Add sounds")
             }
         }
-        .padding(.top, 8)
+        .foregroundStyle(.white)
+        .buttonStyle(PressableButtonStyle())
     }
 
-    /// Quick picks: recently played, or recently added if nothing has played yet.
-    private var quickGrid: some View {
-        let source = recentlyPlayed.isEmpty ? Array(tracks.prefix(6)) : Array(recentlyPlayed.prefix(6))
-        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-            ForEach(source) { track in
-                QuickTile(track: track) {
-                    player.play(track, in: source)
+    private var welcome: some View {
+        VStack(spacing: 26) {
+            VaultRecord()
+                .frame(maxWidth: 295)
+                .background {
+                    RadialGradient(colors: [Theme.accent.opacity(0.35), .clear],
+                                   center: .center, startRadius: 0, endRadius: 192)
+                        .frame(width: 400, height: 400)
                 }
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 23))
+                        .foregroundStyle(Theme.accentPale)
+                        .offset(x: -21, y: 2)
+                }
+            VStack(spacing: 9) {
+                (Text("Your sounds, ") + Text("offline.").foregroundColor(Theme.accentSoft))
+                    .font(.vvDisplay(34, weight: .heavy))
+                    .tracking(-1.1)
+                    .minimumScaleFactor(0.85)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Save audio from videos and files to play anytime, even with your screen locked.")
+                    .font(.system(.subheadline, design: .rounded))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineSpacing(3)
+                    .frame(maxWidth: 310)
             }
+            .multilineTextAlignment(.center)
+            ImportSources(isHome: true)
         }
+        .frame(maxWidth: .infinity)
     }
 
     private var vaultCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Your Vault")
-                        .font(.vvDisplay(24))
-                        .foregroundStyle(.white)
-                    Text("\(tracks.count) sounds · \(totalDuration.friendlyLength) · offline")
-                        .font(.footnote)
-                        .foregroundStyle(.white.opacity(0.7))
-                }
-                Spacer()
-                Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 26))
-                    .foregroundStyle(.white.opacity(0.35))
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Your vault")
+                    .font(.vvDisplay(29, weight: .heavy))
+                    .tracking(-0.8)
+                Text("\(tracks.count) sound\(tracks.count == 1 ? "" : "s") · \(totalDuration.friendlyLength)")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.white.opacity(0.76))
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 166, alignment: .leading)
             }
             HStack(spacing: 10) {
                 Button {
                     player.play(tracks, startingAt: 0, shuffle: false)
                 } label: {
-                    Label("Play", systemImage: "play.fill")
+                    Label("Play all", systemImage: "play.fill")
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(Theme.background)
+                        .padding(.horizontal, 17)
+                        .padding(.vertical, 9)
+                        .frame(minHeight: 44)
+                        .background(.white, in: Capsule())
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 }
-                .buttonStyle(VaultCardButtonStyle(filled: true))
-
-                Button {
-                    player.shufflePlay(tracks)
-                } label: {
-                    Label("Shuffle", systemImage: "shuffle")
+                Button { player.shufflePlay(tracks) } label: {
+                    Image(systemName: "shuffle")
+                        .font(.system(size: 18, weight: .bold))
+                        .frame(width: 44, height: 44)
+                        .background(.white.opacity(0.15), in: Circle())
                 }
-                .buttonStyle(VaultCardButtonStyle(filled: false))
+                .accessibilityLabel("Shuffle all sounds")
+            }
+            .buttonStyle(PressableButtonStyle())
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background {
+            if !typeSize.isAccessibilitySize {
+                GeometryReader { geo in
+                    let space = max(0, geo.size.width - (typeSize > .large ? 218 : 194))
+                    VaultRecord()
+                        .frame(width: min(194, space + 20))
+                        .position(x: geo.size.width - space / 2 + 10, y: geo.size.height / 2 + 4)
+                }
             }
         }
-        .padding(18)
-        .background(
-            ZStack {
-                LinearGradient(colors: [Color(hex: 0x6D28D9), Color(hex: 0x3B0764), Color(hex: 0x14101F)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                Circle()
-                    .fill(Color(hex: 0xC4B5FD).opacity(0.25))
-                    .frame(width: 180)
-                    .blur(radius: 50)
-                    .offset(x: 120, y: -60)
-            }
-        )
-        .clipShape(RoundedRectangle(cornerRadius: Theme.cornerLarge, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.cornerLarge, style: .continuous)
-                .strokeBorder(.white.opacity(0.1))
-        )
+        .background(LinearGradient(colors: [Color(hex: 0x342462), Color(hex: 0x6545AE)],
+                                   startPoint: .bottomLeading, endPoint: .topTrailing))
+        .clipShape(.rect(cornerRadius: Theme.cornerLarge))
+        .overlay(RoundedRectangle(cornerRadius: Theme.cornerLarge).strokeBorder(Theme.stroke))
     }
 
-    private var recentlyAddedSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Recently Added") {
-                NavigationLink(value: LibraryRoute.recentlyAdded) { SeeAllLabel() }
+    private func recentGrid(_ items: [Track]) -> some View {
+        VStack(spacing: 12) {
+            SectionHeader(title: "Recently Played") {
+                NavigationLink(value: LibraryRoute.recentlyPlayed) { SeeAllLabel() }
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 14) {
-                    let items = Array(tracks.prefix(12))
-                    ForEach(items) { track in
-                        TrackCard(track: track) { player.play(track, in: items) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize > .xLarge ? 240 : 155), spacing: 10)], spacing: 10) {
+                ForEach(items.prefix(6)) { track in
+                    QuickTile(track: track) { player.play(track, in: items) }
+                }
+            }
+        }
+    }
+
+    private func shelf(_ title: String, route: LibraryRoute, items: [Track]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: title) {
+                NavigationLink(value: route) { SeeAllLabel() }
+            }
+            if items.count == 1, let only = items.first {
+                TrackRow(track: only) { player.play(only, in: items) }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 14) {
+                        ForEach(items.prefix(12)) { track in
+                            TrackCard(track: track) { player.play(track, in: items) }
+                        }
                     }
+                    .scrollTargetLayout()
                 }
-                .scrollTargetLayout()
+                .scrollTargetBehavior(.viewAligned)
+                .scrollClipDisabled()
             }
-            .scrollTargetBehavior(.viewAligned)
-            .scrollClipDisabled()
         }
     }
 
-    private var likedSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Liked Sounds", subtitle: "\(favorites.count) liked") {
-                NavigationLink(value: LibraryRoute.liked) { SeeAllLabel() }
-            }
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 14) {
-                    let items = Array(favorites.prefix(12))
-                    ForEach(items) { track in
-                        TrackCard(track: track) { player.play(track, in: favorites) }
+    private func pinnedPlaylists(_ pins: ArraySlice<Playlist>) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 12) {
+                ForEach(pins) { playlist in
+                    NavigationLink(value: playlist) {
+                        HStack {
+                            PlaylistRow(playlist: playlist, allTracks: tracks)
+                            Spacer(minLength: 4)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.bold())
+                                .foregroundStyle(Theme.textTertiary)
+                                .padding(.trailing, 6)
+                        }
+                        .vvCard(cornerRadius: 18, padding: 10)
+                        .containerRelativeFrame(.horizontal) { width, _ in
+                            pins.count == 1 ? width : width * 0.82
+                        }
                     }
+                    .buttonStyle(PressableButtonStyle(scale: 0.98))
+                    .contextMenu { PlaylistPinButton(playlist: playlist) }
                 }
-                .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.viewAligned)
-            .scrollClipDisabled()
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollClipDisabled()
     }
 
-    private var playlistsSection: some View {
+    private func playlistsSection(_ playlists: ArraySlice<Playlist>) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: "Your Playlists")
+            SectionHeader(title: playlists.isEmpty ? "Playlists" : "Your Playlists") {
+                Button { showNewPlaylist = true } label: {
+                    Label(playlists.isEmpty ? "New playlist" : "New", systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accentSoft)
+                }
+                .accessibilityLabel("New playlist")
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
-                    Button { showNewPlaylist = true } label: { NewPlaylistTile() }
-                        .buttonStyle(PressableButtonStyle())
                     ForEach(playlists) { playlist in
                         NavigationLink(value: playlist) {
                             PlaylistCard(playlist: playlist, allTracks: tracks)
                         }
                         .buttonStyle(PressableButtonStyle())
+                        .contextMenu { PlaylistPinButton(playlist: playlist) }
                     }
                 }
             }
@@ -217,14 +296,13 @@ struct HomeView: View {
         }
     }
 
-    private var mostPlayedSection: some View {
+    private func mostPlayedSection(_ items: [Track]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: "On Repeat", subtitle: "Your most played sounds") {
                 NavigationLink(value: LibraryRoute.mostPlayed) { SeeAllLabel() }
             }
-            let items = Array(mostPlayed.prefix(5))
             VStack(spacing: 4) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, track in
+                ForEach(Array(items.prefix(5).enumerated()), id: \.element.id) { index, track in
                     HStack(spacing: 10) {
                         Text("\(index + 1)")
                             .font(.system(.subheadline, design: .rounded).weight(.bold))
@@ -236,43 +314,9 @@ struct HomeView: View {
             }
         }
     }
-
-    static func greeting(date: Date = Date()) -> String {
-        switch Calendar.current.component(.hour, from: date) {
-        case 5..<12: return "Good morning"
-        case 12..<17: return "Good afternoon"
-        case 17..<22: return "Good evening"
-        default: return "Late night vibes"
-        }
-    }
 }
 
 // MARK: - Home components
-
-struct CircleIconButton: View {
-    let symbol: String
-    var prominent = false
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 40, height: 40)
-                .background {
-                    if prominent {
-                        Circle().fill(Theme.accentGradient)
-                            .shadow(color: Theme.accent.opacity(0.5), radius: 10, y: 4)
-                    } else {
-                        Circle().fill(Theme.surfaceElevated)
-                    }
-                }
-                .overlay(Circle().strokeBorder(Theme.stroke))
-        }
-        .buttonStyle(PressableButtonStyle(scale: 0.9))
-    }
-}
 
 private struct SeeAllLabel: View {
     var body: some View {
@@ -302,11 +346,12 @@ private struct QuickTile: View {
                 if isCurrent {
                     NowPlayingBars(isAnimating: player.isPlaying)
                         .frame(width: 14, height: 12)
-                        .padding(.trailing, 10)
+                        .padding(.trailing, 4)
                 }
             }
-            .frame(height: 54)
-            .background(Theme.surfaceElevated)
+            .padding(.trailing, 6)
+            .frame(minHeight: 54)
+            .background(Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(PressableButtonStyle())
@@ -340,7 +385,7 @@ struct TrackCard: View {
                         .font(.system(.subheadline, design: .rounded).weight(.semibold))
                         .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
-                    Text(track.displayCreator)
+                    Text(track.creator.isEmpty ? track.source.label : track.creator)
                         .font(.caption)
                         .foregroundStyle(Theme.textSecondary)
                         .lineLimit(1)
@@ -378,43 +423,6 @@ struct PlaylistCard: View {
     }
 }
 
-private struct NewPlaylistTile: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ZStack {
-                RoundedRectangle(cornerRadius: Theme.cornerMedium, style: .continuous)
-                    .fill(Theme.surface)
-                RoundedRectangle(cornerRadius: Theme.cornerMedium, style: .continuous)
-                    .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
-                    .foregroundStyle(Theme.accent.opacity(0.5))
-                Image(systemName: "plus")
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(Theme.accentSoft)
-            }
-            .frame(width: 150, height: 150)
-            Text("New Playlist")
-                .font(.system(.subheadline, design: .rounded).weight(.semibold))
-                .foregroundStyle(Theme.textPrimary)
-            Text(" ").font(.caption)
-        }
-    }
-}
-
-private struct VaultCardButtonStyle: ButtonStyle {
-    let filled: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(.subheadline, design: .rounded).weight(.bold))
-            .foregroundStyle(filled ? Theme.accentDeep : .white)
-            .padding(.vertical, 11)
-            .frame(maxWidth: .infinity)
-            .background(Capsule().fill(filled ? Color.white : Color.white.opacity(0.15)))
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
-    }
-}
-
 private struct ImportingBanner: View {
     let count: Int
     let action: () -> Void
@@ -437,53 +445,76 @@ private struct ImportingBanner: View {
     }
 }
 
-/// The first-run card: explains the flow and starts an import.
-private struct WelcomeCard: View {
-    let action: () -> Void
-
+/// The record sleeve stays local and scales with the available width.
+private struct VaultRecord: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            ZStack {
-                Circle().fill(Theme.accent.opacity(0.18)).frame(width: 72, height: 72)
-                Image(systemName: "waveform")
-                    .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(Theme.accentGradient)
+        GeometryReader { geo in
+            let side = geo.size.width * 0.6
+            HStack(spacing: 0) {
+                sleeve(side: side)
+                    .frame(width: side, height: side)
+                    .rotationEffect(.degrees(-10))
+                    .shadow(color: .black.opacity(0.65), radius: side * 0.06, x: side * 0.03, y: side * 0.05)
+                    .zIndex(1)
+                disc
+                    .frame(width: side * 0.98, height: side * 0.98)
+                    .padding(.leading, -side * 0.4)
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Save your first sound")
-                    .font(.vvDisplay(26))
-                    .foregroundStyle(Theme.textPrimary)
-                Text("Found a gym edit or a sped-up song that isn't on Spotify? Keep the exact audio here, and play it offline with your phone locked.")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            VStack(alignment: .leading, spacing: 10) {
-                WelcomeStep(symbol: "square.and.arrow.down", text: "In TikTok: Share → Save video")
-                WelcomeStep(symbol: "photo.on.rectangle.angled", text: "In VibeVault: tap + and choose the video")
-                WelcomeStep(symbol: "airpodspro", text: "Lock your phone and enjoy")
-            }
-            Button("Import a Saved TikTok", action: action)
-                .buttonStyle(PrimaryButtonStyle())
+            .position(x: geo.size.width * 0.52, y: geo.size.height * 0.5)
         }
-        .vvCard(padding: 22)
+        .aspectRatio(1.4, contentMode: .fit)
+        .accessibilityHidden(true)
     }
-}
 
-private struct WelcomeStep: View {
-    let symbol: String
-    let text: String
+    private func sleeve(side: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: side * 0.045)
+        return Image(uiImage: GeneratedArtwork.sleeve)
+            .resizable()
+            .overlay(alignment: .topLeading) {
+                Image(systemName: "waveform")
+                    .font(.system(size: side * 0.105, weight: .bold))
+                    .padding(side * 0.075)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                HStack(spacing: side * 0.008) {
+                    ForEach(0..<15) { i in
+                        Rectangle().frame(width: side * (i.isMultiple(of: 3) ? 0.012 : 0.005))
+                    }
+                }
+                .frame(height: side * 0.06)
+                .padding(side * 0.07)
+            }
+            .foregroundStyle(.white.opacity(0.88))
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.white.opacity(0.28), lineWidth: 1))
+    }
 
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Theme.accentSoft)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(Theme.surfaceElevated))
-            Text(text)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Theme.textPrimary.opacity(0.85))
+    private var disc: some View {
+        ZStack {
+            Circle()
+                .fill(AngularGradient(colors: [
+                    Color(hex: 0x0B0A15), Color(hex: 0x504760), .black,
+                    Color(hex: 0x222033), .black, Color(hex: 0x605A75),
+                    .black, Color(hex: 0x151422), Color(hex: 0x77718D),
+                    Color(hex: 0x181622), .black, Color(hex: 0x0B0A15)
+                ], center: .center))
+                .overlay(Circle().strokeBorder(.white.opacity(0.32)))
+            Canvas { context, size in
+                let bounds = CGRect(origin: .zero, size: size)
+                for index in 1...29 {
+                    let inset = size.width * CGFloat(index) * 0.01
+                    let groove = Path(ellipseIn: bounds.insetBy(dx: inset, dy: inset))
+                    let bright = index.isMultiple(of: 6)
+                    context.stroke(groove, with: .color(.white.opacity(bright ? 0.21 : 0.09)),
+                                   lineWidth: bright ? 0.8 : 0.45)
+                }
+            }
+            Circle()
+                .fill(LinearGradient(colors: [Theme.accentPale, Theme.accent, Theme.accentDeep],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .scaleEffect(0.37)
+            Circle().stroke(.white.opacity(0.6), lineWidth: 2).scaleEffect(0.31)
+            Circle().fill(Theme.background).scaleEffect(0.055)
         }
     }
 }

@@ -45,7 +45,7 @@ struct TrackListRows: View {
             }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 8))
+            .listRowInsets(EdgeInsets(top: 7, leading: 18, bottom: 7, trailing: 6))
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 Button {
                     LibraryStore.toggleFavorite(track, context: modelContext)

@@ -115,8 +115,14 @@ private struct MiniPlayerHost: View {
     var body: some View {
         if player.currentTrack != nil {
             MiniPlayerView()
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 12)
                 .padding(.bottom, 6)
+                .background {
+                    LinearGradient(colors: [.clear, Theme.background, Theme.background],
+                                   startPoint: .top, endPoint: .bottom)
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }

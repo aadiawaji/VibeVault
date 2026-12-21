@@ -164,7 +164,7 @@ struct AddToPlaylistSheet: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @Query(sort: \Playlist.updatedAt, order: .reverse) private var playlists: [Playlist]
+    @Query(sort: Playlist.libraryOrder) private var playlists: [Playlist]
     @Query private var allTracks: [Track]
     @State private var showCreate = false
 

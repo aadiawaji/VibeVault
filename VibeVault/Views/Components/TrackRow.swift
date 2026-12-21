@@ -9,11 +9,12 @@ struct TrackRow: View {
     let onTap: () -> Void
 
     @Environment(PlayerController.self) private var player
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var isCurrent: Bool { player.currentTrack?.id == track.id }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 4) {
             Button(action: onTap) {
                 HStack(spacing: 12) {
                     ArtworkView(track: track, cornerRadius: 10, maxPixel: 200)
@@ -40,13 +41,28 @@ struct TrackRow: View {
                                     .font(.system(size: 9))
                                     .foregroundStyle(Theme.accentSoft)
                             }
-                            Text(subtitle)
+                            if track.isTrimmed {
+                                Image(systemName: "scissors")
+                                    .accessibilityLabel("Trimmed")
+                            }
+                            Text(track.creator.isEmpty ? track.source.label : track.creator)
                                 .font(.footnote)
                                 .foregroundStyle(Theme.textSecondary)
                                 .lineLimit(1)
                         }
+                        if typeSize.isAccessibilitySize {
+                            Text(track.playableDuration.mmss)
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(Theme.textSecondary)
+                        }
                     }
                     Spacer(minLength: 0)
+                    if !typeSize.isAccessibilitySize {
+                        Text(track.playableDuration.mmss)
+                            .font(.footnote.monospacedDigit())
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize()
+                    }
                 }
                 .contentShape(Rectangle())
             }
@@ -58,22 +74,17 @@ struct TrackRow: View {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 36, height: 44)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("More actions for \(track.title)")
         }
         .contextMenu {
             TrackActions(track: track, playlist: playlist)
         } preview: {
             TrackPreview(track: track)
         }
-    }
-
-    private var subtitle: String {
-        var parts = [track.displayCreator, track.playableDuration.mmss]
-        if track.isTrimmed { parts.append("trimmed") }
-        return parts.joined(separator: " · ")
     }
 }
 
@@ -165,17 +176,19 @@ struct TrackActions: View {
 
 /// Animated equalizer bars for the playing sound.
 struct NowPlayingBars: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var isAnimating: Bool
     var color: Color = Theme.accentSoft
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isAnimating)) { context in
+        let animate = isAnimating && !reduceMotion
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !animate)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             GeometryReader { geo in
                 HStack(alignment: .bottom, spacing: geo.size.width * 0.15) {
                     ForEach(0..<3, id: \.self) { i in
                         let phase = t * (5.5 + Double(i) * 1.7) + Double(i) * 1.3
-                        let level = isAnimating ? 0.3 + 0.7 * abs(sin(phase)) : 0.35
+                        let level = animate ? 0.3 + 0.7 * abs(sin(phase)) : [0.5, 0.9, 0.65][i]
                         Capsule()
                             .fill(color)
                             .frame(height: max(2, geo.size.height * level))
@@ -197,7 +210,8 @@ struct SectionHeader<Trailing: View>: View {
         HStack(alignment: .lastTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.vvDisplay(21))
+                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .accessibilityAddTraits(.isHeader)
                     .foregroundStyle(Theme.textPrimary)
                 if let subtitle {
                     Text(subtitle)

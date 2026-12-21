@@ -59,11 +59,13 @@ struct PlaylistDetailView: View {
         .navigationTitle(editMode.isEditing ? "Reorder" : "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
                 if editMode.isEditing {
                     Button("Done") { withAnimation { editMode = .inactive } }
                         .fontWeight(.semibold)
                 } else {
+                    PlaylistPinButton(playlist: playlist)
+                        .labelStyle(.iconOnly)
                     Menu {
                         Button { showAddSounds = true } label: {
                             Label("Add Sounds", systemImage: "plus")
@@ -134,5 +136,29 @@ struct PlaylistDetailView: View {
                 .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+struct PlaylistPinButton: View {
+    let playlist: Playlist
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        Button {
+            let previous = playlist.pinnedAt
+            playlist.pinnedAt = previous == nil ? Date() : nil
+            do {
+                try modelContext.save()
+                router.showToast(playlist.isPinned ? "Pinned to Home" : "Playlist unpinned",
+                                 symbol: playlist.isPinned ? "pin.fill" : "pin.slash")
+            } catch {
+                playlist.pinnedAt = previous
+                router.showToast("Couldn’t save pin changes", symbol: "exclamationmark.circle")
+            }
+        } label: {
+            Label(playlist.isPinned ? "Unpin playlist" : "Pin playlist",
+                  systemImage: playlist.isPinned ? "pin.fill" : "pin")
+        }
     }
 }

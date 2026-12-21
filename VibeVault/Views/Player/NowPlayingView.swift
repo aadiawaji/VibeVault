@@ -16,7 +16,7 @@ struct NowPlayingView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let artSide = min(geo.size.width - 48, geo.size.height * 0.42)
+            let artSide = max(0, min(geo.size.width - 48, geo.size.height * 0.44, geo.size.height - 402))
             ZStack {
                 background
 
@@ -126,6 +126,7 @@ struct NowPlayingView: View {
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
             }
+            .accessibilityLabel("Close player")
             Spacer()
             VStack(spacing: 2) {
                 Text("NOW PLAYING")
@@ -146,6 +147,7 @@ struct NowPlayingView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
+            .accessibilityLabel("More actions")
         }
     }
 
@@ -153,7 +155,8 @@ struct NowPlayingView: View {
         ArtworkView(track: track, cornerRadius: 18, maxPixel: 1000)
             .frame(width: side, height: side)
             .shadow(color: .black.opacity(0.55), radius: 30, y: 18)
-            .scaleEffect(player.isPlaying ? 1 : 0.86)
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.10)))
+            .scaleEffect(player.isPlaying ? 1 : 0.92)
             .animation(.spring(response: 0.45, dampingFraction: 0.72), value: player.isPlaying)
             .offset(x: artworkDrag)
             .rotationEffect(.degrees(Double(artworkDrag) / 40))
@@ -199,24 +202,31 @@ struct NowPlayingView: View {
                     .frame(width: 44, height: 44)
             }
             .buttonStyle(PressableButtonStyle(scale: 0.8))
+            .accessibilityLabel(track.isFavorite ? "Unlike" : "Like")
             .sensoryFeedback(.impact(weight: .medium), trigger: track.isFavorite)
         }
     }
 
     private var bottomBar: some View {
-        HStack {
+        HStack(spacing: 12) {
+            SleepTimerMenu()
+                .frame(maxWidth: .infinity)
             AirPlayButton()
                 .frame(width: 44, height: 44)
-            Spacer()
-            SleepTimerMenu()
-            Spacer()
             Button { showQueue = true } label: {
-                Image(systemName: "list.bullet")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-                    .frame(width: 44, height: 44)
+                HStack(spacing: 7) {
+                    Image(systemName: "list.bullet")
+                    Text("Queue")
+                }
+                .foregroundStyle(.white.opacity(0.88))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(.white.opacity(0.09), in: Capsule())
             }
         }
+        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
@@ -274,6 +284,16 @@ struct ScrubberView: View {
             .monospacedDigit()
             .foregroundStyle(.white.opacity(isDragging ? 0.95 : 0.6))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Playback position")
+        .accessibilityValue("\(value.mmss) of \(duration.mmss)")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: player.seek(to: min(duration, value + 5))
+            case .decrement: player.seek(to: max(0, value - 5))
+            @unknown default: break
+            }
+        }
         .sensoryFeedback(.selection, trigger: isDragging)
     }
 }
@@ -292,6 +312,8 @@ struct TransportControls: View {
                     .frame(width: 44, height: 44)
                     .overlay(alignment: .bottom) { activeDot(player.isShuffled) }
             }
+            .accessibilityLabel("Shuffle")
+            .accessibilityValue(player.isShuffled ? "On" : "Off")
             .sensoryFeedback(.selection, trigger: player.isShuffled)
 
             Spacer()
@@ -302,6 +324,7 @@ struct TransportControls: View {
                     .foregroundStyle(.white)
                     .frame(width: 56, height: 56)
             }
+            .accessibilityLabel("Previous sound")
 
             Spacer()
 
@@ -318,6 +341,7 @@ struct TransportControls: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
             }
+            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
             .sensoryFeedback(.impact(weight: .medium), trigger: player.isPlaying)
 
             Spacer()
@@ -328,6 +352,7 @@ struct TransportControls: View {
                     .foregroundStyle(.white)
                     .frame(width: 56, height: 56)
             }
+            .accessibilityLabel("Next sound")
 
             Spacer()
 
@@ -339,6 +364,7 @@ struct TransportControls: View {
                     .overlay(alignment: .bottom) { activeDot(player.repeatMode != .off) }
                     .contentTransition(.symbolEffect(.replace))
             }
+            .accessibilityLabel(player.repeatMode.label)
             .sensoryFeedback(.selection, trigger: player.repeatMode)
         }
         .buttonStyle(PressableButtonStyle(scale: 0.88))
@@ -374,7 +400,7 @@ struct SleepTimerMenu: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: player.isSleepTimerActive ? "moon.zzz.fill" : "moon.zzz")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 16, weight: .semibold))
                 if let end = player.sleepTimerEnd {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text(max(0, end.timeIntervalSince(context.date)).mmss)
@@ -384,16 +410,14 @@ struct SleepTimerMenu: View {
                 } else if player.sleepAtEndOfTrack {
                     Text("End of sound")
                         .font(.system(.caption, design: .rounded).weight(.bold))
+                } else {
+                    Text("Sleep timer")
                 }
             }
             .foregroundStyle(player.isSleepTimerActive ? Theme.accentPale : .white.opacity(0.85))
-            .padding(.horizontal, 12)
-            .frame(height: 44)
-            .background {
-                if player.isSleepTimerActive {
-                    Capsule().fill(.white.opacity(0.12))
-                }
-            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(player.isSleepTimerActive ? Theme.accent.opacity(0.24) : .white.opacity(0.09),
+                        in: Capsule())
         }
     }
 }
