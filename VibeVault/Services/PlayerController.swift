@@ -407,7 +407,24 @@ final class PlayerController {
 
     // MARK: Loading
 
-    private func loadCurrent(autoplay: Bool, startAt offset: Double = 0) {
+    /// Plays a sound from `offset` seconds into its trimmed range (used by the trim
+    /// editor). The queue is kept, and the preview doesn't count as a play.
+    func preview(_ track: Track, from offset: Double) {
+        if currentTrack?.id != track.id {
+            if let index = currentIndex, currentTrack != nil {
+                queue.insert(track, at: index + 1)
+                originalOrder.append(track)
+                currentIndex = index + 1
+            } else {
+                queue = [track]
+                originalOrder = [track]
+                currentIndex = 0
+            }
+        }
+        loadCurrent(autoplay: true, startAt: offset, recordsPlay: false)
+    }
+
+    private func loadCurrent(autoplay: Bool, startAt offset: Double = 0, recordsPlay: Bool = true) {
         guard let track = currentTrack else {
             stop()
             return
@@ -468,7 +485,7 @@ final class PlayerController {
             player.play()
             isPlaying = true
             pendingPlayRecord = false
-            recordPlay(track)
+            if recordsPlay { recordPlay(track) }
         } else {
             player.pause()
             isPlaying = false

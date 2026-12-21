@@ -31,6 +31,8 @@ struct PlayShuffleHeader: View {
 struct TrackListRows: View {
     let tracks: [Track]
     var playlist: Playlist? = nil
+    /// Set to allow drag-to-reorder (playlists).
+    var onMove: ((IndexSet, Int) -> Void)? = nil
 
     @Environment(PlayerController.self) private var player
     @Environment(AppRouter.self) private var router
@@ -87,6 +89,7 @@ struct TrackListRows: View {
                 .tint(Theme.accentDeep)
             }
         }
+        .onMove(perform: onMove)
     }
 }
 
