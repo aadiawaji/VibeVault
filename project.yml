@@ -1,15 +1,15 @@
-# VibeVault — XcodeGen project definition.
+# BetterMusic — XcodeGen project definition.
 #
 # On your Mac:
 #   brew install xcodegen
-#   xcodegen            # run inside this folder, creates VibeVault.xcodeproj
-#   open VibeVault.xcodeproj
+#   xcodegen            # run inside this folder, creates BetterMusic.xcodeproj
+#   open BetterMusic.xcodeproj
 #
 # Free Apple ID signing: bundle identifiers must be unique to you.
-# If Xcode says the identifier is unavailable, change VV_BUNDLE_ID below
-# (e.g. com.yourname.vibevault) and run `xcodegen` again.
+# If Xcode says the identifier is unavailable, change BETTERMUSIC_BUNDLE_ID below
+# (e.g. com.yourname.bettermusic) and run `xcodegen` again.
 
-name: VibeVault
+name: BetterMusic
 
 options:
   deploymentTarget:
@@ -19,7 +19,8 @@ options:
 
 settings:
   base:
-    VV_BUNDLE_ID: com.vibevault.personal.app
+    # Retain the original bundle ID so existing installations update in place.
+    BETTERMUSIC_BUNDLE_ID: com.vibevault.personal.app
     DEVELOPMENT_TEAM: ""            # or pick your team in Xcode > Signing & Capabilities
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
@@ -30,64 +31,64 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 targets:
-  VibeVault:
+  BetterMusic:
     type: application
     platform: iOS
     sources:
-      - path: VibeVault
+      - path: BetterMusic
     settings:
       base:
-        PRODUCT_NAME: VibeVault
-        PRODUCT_BUNDLE_IDENTIFIER: $(VV_BUNDLE_ID)
-        INFOPLIST_FILE: VibeVault/App/Info.plist
+        PRODUCT_NAME: BetterMusic
+        PRODUCT_BUNDLE_IDENTIFIER: $(BETTERMUSIC_BUNDLE_ID)
+        INFOPLIST_FILE: BetterMusic/App/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SUPPORTS_MACCATALYST: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
     dependencies:
-      - target: VibeVaultShare
+      - target: BetterMusicShare
         embed: true
 
-  VibeVaultShare:
+  BetterMusicShare:
     type: app-extension
     platform: iOS
     sources:
-      - path: VibeVaultShare
+      - path: BetterMusicShare
     settings:
       base:
-        PRODUCT_NAME: VibeVaultShare
-        PRODUCT_BUNDLE_IDENTIFIER: $(VV_BUNDLE_ID).share
-        INFOPLIST_FILE: VibeVaultShare/Info.plist
+        PRODUCT_NAME: BetterMusicShare
+        PRODUCT_BUNDLE_IDENTIFIER: $(BETTERMUSIC_BUNDLE_ID).share
+        INFOPLIST_FILE: BetterMusicShare/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES
         APPLICATION_EXTENSION_API_ONLY: YES
 
-  VibeVaultTests:
+  BetterMusicTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: VibeVaultTests
+      - path: BetterMusicTests
     dependencies:
-      - target: VibeVault
+      - target: BetterMusic
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(VV_BUNDLE_ID).tests
+        PRODUCT_BUNDLE_IDENTIFIER: $(BETTERMUSIC_BUNDLE_ID).tests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_HOST: $(BUILT_PRODUCTS_DIR)/VibeVault.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/VibeVault
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/BetterMusic.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/BetterMusic
         BUNDLE_LOADER: $(TEST_HOST)
 
 schemes:
-  VibeVault:
+  BetterMusic:
     build:
       targets:
-        VibeVault: all
-        VibeVaultShare: all
+        BetterMusic: all
+        BetterMusicShare: all
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - VibeVaultTests
+        - BetterMusicTests
     archive:
       config: Release
