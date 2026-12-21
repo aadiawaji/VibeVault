@@ -86,15 +86,19 @@ final class ShareViewController: UIViewController {
         return results
     }
 
-    /// Walks the responder chain to the host UIApplication. This is the approach
-    /// that still works on iOS 18 and later; it needs
-    /// APPLICATION_EXTENSION_API_ONLY = NO (set in project.yml).
+    /// Walks the responder chain to the host UIApplication and calls
+    /// `open(_:options:completionHandler:)` on it. That method is marked unavailable
+    /// in extensions, so it's looked up at runtime: Xcode requires extensions to be
+    /// built with APPLICATION_EXTENSION_API_ONLY = YES.
     @discardableResult
     private func openContainingApp(_ url: URL) -> Bool {
+        let selector = NSSelectorFromString("openURL:options:completionHandler:")
+        typealias OpenURL = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, Any?) -> Void
         var responder: UIResponder? = self
         while let current = responder {
-            if let application = current as? UIApplication {
-                application.open(url, options: [:], completionHandler: nil)
+            if current is UIApplication, current.responds(to: selector) {
+                let open = unsafeBitCast(current.method(for: selector), to: OpenURL.self)
+                open(current, selector, url as NSURL, NSDictionary(), nil)
                 return true
             }
             responder = current.next
