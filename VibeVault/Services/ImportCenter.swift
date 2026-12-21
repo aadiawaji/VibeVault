@@ -230,7 +230,10 @@ final class ImportCenter {
         case .file(let url):
             workFile = try await copyIntoWork(url)
         case .downloaded(let url, let sourceKind):
-            // Copy so a retry still has the original.
+            // Copy so a retry still has the original download.
+            guard FileManager.default.fileExists(atPath: url.path) else {
+                throw ImportError.linkFailed("The downloaded file is gone. Paste the link again.")
+            }
             workFile = try await copyIntoWork(url)
             kind = sourceKind
         }
@@ -247,6 +250,9 @@ final class ImportCenter {
         }
 
         let track = try save(extracted, job: job, kind: kind)
+        if case .downloaded(let original, _) = job.source {
+            FileStore.remove(original)
+        }
         job.trackID = track.id
         job.state = .saved
         lastSavedTrackTitle = track.title
