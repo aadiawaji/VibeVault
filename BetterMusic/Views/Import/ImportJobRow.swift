@@ -106,7 +106,8 @@ struct ImportJobRow: View {
         case .saved:
             HStack(spacing: 4) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.success)
-                Text("Saved" + (track.map { " · \($0.duration.mmss)" } ?? "") + " · tap the name to rename")
+                Text("Saved" + (track.map { " · \($0.playableDuration.mmss)" } ?? "")
+                     + (job.removedOutroSeconds != nil ? " · TikTok ending removed" : " · tap the name to rename"))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
             }

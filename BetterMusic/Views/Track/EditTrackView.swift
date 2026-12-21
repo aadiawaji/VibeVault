@@ -183,7 +183,7 @@ struct EditTrackView: View {
         } header: {
             Text("Trim")
         } footer: {
-            Text("Trimming never changes the saved file, so you can undo it at any time. Saved TikToks often end with a few seconds of logo jingle, and “Cut last 3s” usually removes it.")
+            Text("Trimming never changes the saved file, so you can undo it at any time. Videos imported with Remove TikTok ending on are already cut before the logo jingle. For older sounds, “Cut last 3s” or “Cut last 5s” removes it.")
         }
     }
 

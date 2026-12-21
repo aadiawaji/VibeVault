@@ -63,6 +63,8 @@ final class ImportJob: Identifiable {
     var preset: PresetMetadata?
     /// Set once the user edits the title, so file metadata doesn't overwrite it.
     var titleEdited = false
+    /// Seconds of TikTok end card (logo + "boop") cut from the end, if any.
+    var removedOutroSeconds: Double?
 
     @ObservationIgnored var progressObservation: NSKeyValueObservation?
 
@@ -92,6 +94,12 @@ final class ImportJob: Identifiable {
 @MainActor
 @Observable
 final class ImportCenter {
+    /// Settings switch: stop imported videos before TikTok's end card. On unless turned off.
+    nonisolated static let autoTrimOutroKey = "vv.autoTrimOutro"
+    nonisolated static var autoTrimOutroEnabled: Bool {
+        UserDefaults.standard.object(forKey: autoTrimOutroKey) as? Bool ?? true
+    }
+
     private(set) var jobs: [ImportJob] = []
 
     /// Changes after each successful import (Home shows a "Saved" toast).
@@ -294,6 +302,13 @@ final class ImportCenter {
             source: kind,
             sourceURL: job.preset?.sourceURL
         )
+        // Non-destructive: the file keeps the end card, playback just stops before it.
+        if Self.autoTrimOutroEnabled, let outro = extracted.outroStart {
+            track.trimEnd = outro
+            job.removedOutroSeconds = extracted.duration - outro
+        } else {
+            job.removedOutroSeconds = nil
+        }
         context.insert(track)
         do {
             try context.save()

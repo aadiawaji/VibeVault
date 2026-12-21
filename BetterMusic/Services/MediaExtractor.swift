@@ -46,6 +46,8 @@ struct ExtractedAudio {
     let title: String?
     let artist: String?
     let hadVideo: Bool
+    /// Where TikTok's end card (logo + "boop") starts, if the video has one.
+    let outroStart: Double?
 }
 
 /// Pulls the exact audio out of videos and audio files, entirely on the iPhone.
@@ -98,6 +100,13 @@ enum MediaExtractor {
             throw ImportError.emptyAudio
         }
 
+        // Find TikTok's end card so the import can stop the audio before its jingle.
+        var outroStart: Double?
+        if hasVideo, let start = await OutroDetector.outroStart(in: asset),
+           start > 1, start < verifiedDuration - 0.5 {
+            outroStart = start
+        }
+
         var artwork = meta.artwork
         if artwork == nil && hasVideo {
             artwork = await frame(from: asset, duration: durationTime.seconds)
@@ -110,7 +119,8 @@ enum MediaExtractor {
             artwork: artwork,
             title: meta.title,
             artist: meta.artist,
-            hadVideo: hasVideo
+            hadVideo: hasVideo,
+            outroStart: outroStart
         )
     }
 

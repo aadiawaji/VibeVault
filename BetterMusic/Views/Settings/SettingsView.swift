@@ -10,6 +10,7 @@ struct SettingsView: View {
 
     @AppStorage("vv.pasteBannerEnabled") private var pasteBannerEnabled = true
     @AppStorage("vv.linkImportEnabled") private var linkImportEnabled = true
+    @AppStorage(ImportCenter.autoTrimOutroKey) private var autoTrimOutro = true
 
     @State private var storageBytes: Int64 = 0
     @State private var isScanning = false
@@ -29,6 +30,9 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle(isOn: $autoTrimOutro) {
+                        Label("Remove TikTok ending", systemImage: "scissors")
+                    }
                     Toggle(isOn: $linkImportEnabled) {
                         Label("TikTok link import", systemImage: "link")
                     }
@@ -39,7 +43,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Importing")
                 } footer: {
-                    Text("Link import is an optional extra that reads TikTok's public web page. It can stop working whenever TikTok changes its site. Importing a saved video always works.")
+                    Text("Remove TikTok ending stops saved TikToks before the logo and \u{201C}boop\u{201D} at the end. It never changes the file: undo it in Edit Details & Trim. Link import is an optional extra that reads TikTok's public web page. It can stop working whenever TikTok changes its site. Importing a saved video always works.")
                 }
 
                 Section {
@@ -73,8 +77,8 @@ struct SettingsView: View {
                             text: "Keeps playing when your phone is locked or another app is open. Controls appear on the Lock Screen and in Control Center.")
                     infoRow(symbol: "airpodspro", title: "AirPods & Bluetooth",
                             text: "Tap or squeeze to play, pause and skip. Playback pauses when you take your AirPods out.")
-                    infoRow(symbol: "scissors", title: "Trim the TikTok outro",
-                            text: "Saved TikToks can end with a short logo jingle. Open Edit Details & Trim on a sound to cut it.")
+                    infoRow(symbol: "scissors", title: "The TikTok ending",
+                            text: "Saved TikToks end with a logo and a short jingle. BetterMusic cuts it automatically when you import a video. For sounds imported before, open Edit Details & Trim to cut it.")
                 } header: {
                     Text("Good to know")
                 }

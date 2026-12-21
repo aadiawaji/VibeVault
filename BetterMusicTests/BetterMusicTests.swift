@@ -214,3 +214,46 @@ final class RenameTests: XCTestCase {
         }
     }
 }
+
+final class OutroDetectorTests: XCTestCase {
+    /// Frames every 1/30 s from `from` to `end`, marked as end card from `cardStart` on.
+    private func frames(from: Double, to end: Double, cardStart: Double?) -> [OutroDetector.FrameSample] {
+        stride(from: from, to: end, by: 1.0 / 30).map { time in
+            OutroDetector.FrameSample(time: time, isEndCard: cardStart.map { time >= $0 } ?? false)
+        }
+    }
+
+    func testCutsJustBeforeTheEndCard() throws {
+        // Measured on a real saved TikTok: 22 s video, card from 17.97 s.
+        let cut = try XCTUnwrap(OutroDetector.cutPoint(samples: frames(from: 14, to: 22, cardStart: 17.97), videoEnd: 22))
+        XCTAssertEqual(cut, 17.92, accuracy: 0.04)
+    }
+
+    func testNoCardMeansNoCut() {
+        XCTAssertNil(OutroDetector.cutPoint(samples: frames(from: 4, to: 12, cardStart: nil), videoEnd: 12))
+    }
+
+    func testCardMustReachTheEnd() {
+        // Navy frames in the middle, then the video carries on: not an end card.
+        var samples = frames(from: 4, to: 12, cardStart: nil)
+        samples = samples.map { .init(time: $0.time, isEndCard: $0.time > 6 && $0.time < 9) }
+        XCTAssertNil(OutroDetector.cutPoint(samples: samples, videoEnd: 12))
+    }
+
+    func testIgnoresTooShortOrAllNavyEndings() {
+        // A brief navy flash at the very end isn't the card.
+        XCTAssertNil(OutroDetector.cutPoint(samples: frames(from: 4, to: 12, cardStart: 11.5), videoEnd: 12))
+        // Navy for the whole window: no visible switch to the card, so don't guess.
+        XCTAssertNil(OutroDetector.cutPoint(samples: frames(from: 4, to: 12, cardStart: 0), videoEnd: 12))
+    }
+
+    func testEndCardColour() {
+        // Colours measured from two real end cards.
+        XCTAssertTrue(OutroDetector.isEndCardColor(red: 13, green: 16, blue: 24))
+        XCTAssertTrue(OutroDetector.isEndCardColor(red: 10, green: 13, blue: 23))
+        // Pure black (black-background videos), dark grey, and dark red are not the card.
+        XCTAssertFalse(OutroDetector.isEndCardColor(red: 0, green: 0, blue: 0))
+        XCTAssertFalse(OutroDetector.isEndCardColor(red: 20, green: 20, blue: 20))
+        XCTAssertFalse(OutroDetector.isEndCardColor(red: 30, green: 5, blue: 10))
+    }
+}
