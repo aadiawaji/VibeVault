@@ -61,6 +61,9 @@ targets:
         INFOPLIST_FILE: VibeVaultShare/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SKIP_INSTALL: YES
+        # Needed so the extension can open the main app through the responder chain
+        # (vibevault://import?url=…). Fine for a personal app that isn't on the App Store.
+        APPLICATION_EXTENSION_API_ONLY: NO
 
   VibeVaultTests:
     type: bundle.unit-test
